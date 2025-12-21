@@ -12,6 +12,7 @@ import {
 } from "@mui/material";
 import { formatDate } from "../../utils/format";
 
+//check permission to modify comment
 function canModifyComment(comment, currentUser) {
     if (!currentUser?._id) return false;
     const ownerId =
@@ -20,7 +21,7 @@ function canModifyComment(comment, currentUser) {
         comment.user_id;
     return currentUser.role === "admin" || String(ownerId) === currentUser._id;
 }
-
+//photo comments component
 export default function PhotoComments({
     photoId,
     comments,
@@ -52,7 +53,7 @@ export default function PhotoComments({
             return next;
         });
     };
-
+//save comment
     const saveComment = async (commentId) => {
         const text = (drafts[commentId] || "").trim();
         if (!text) return;
@@ -66,7 +67,7 @@ export default function PhotoComments({
             setSaving((prev) => ({ ...prev, [commentId]: false }));
         }
     };
-
+//delete comment
     const deleteComment = async (commentId) => {
         if (!window.confirm("Delete this comment?")) return;
         setDeleting((prev) => ({ ...prev, [commentId]: true }));

@@ -1,6 +1,8 @@
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
 
+
+//login function
 export async function login(req, res) {
     try {
         const { login_name, password } = req.body || {};
@@ -31,7 +33,7 @@ export async function login(req, res) {
         return res.status(500).send('Server error');
     }
 }
-
+//logout function
 export async function logout(req, res) {
     const token = req.headers["authorization"]?.split(" ")[1];
     if (!token) return res.status(400).send('Not logged in');

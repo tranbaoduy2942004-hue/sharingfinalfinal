@@ -5,7 +5,7 @@ import { Link, useMatch, useNavigate } from "react-router-dom";
 import { api, getUser, getToken, uploadPhoto } from "../../config/api";
 
 export default function TopBar() {
-    const yourName = "Nguyễn Thái Bảo - B22DCAT032";
+    const yourName = "Trần Bảo Duy-B22DCAT060";
     const [contextText, setContextText] = useState("Photo Sharing App");
 
     const [me, setMe] = useState(getUser());

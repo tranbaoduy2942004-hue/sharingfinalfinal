@@ -11,6 +11,7 @@ const isValidObjectId = (value) => mongoose.Types.ObjectId.isValid(value);
 const isOwnerOrAdmin = (resourceUserId, user) =>
     !!user && (user.role === 'admin' || resourceUserId?.toString() === user._id);
 
+//shape photo object
 function shapePhoto(doc) {
     if (!doc) return null;
     const p = doc.toObject ? doc.toObject() : doc;
@@ -25,6 +26,7 @@ function shapePhoto(doc) {
     };
 }
 
+//fetch photo with populated comments
 async function fetchPhotoWithComments(photoId) {
     return Photo.findById(photoId)
         .populate('comments.user_id', COMMENT_FIELDS)
