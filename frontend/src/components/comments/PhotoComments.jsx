@@ -28,11 +28,13 @@ export default function PhotoComments({
     currentUser,
     onEditComment,
     onDeleteComment,
+    onToggleCommentLike,
 }) {
     const [editing, setEditing] = useState({});
     const [drafts, setDrafts] = useState({});
     const [saving, setSaving] = useState({});
     const [deleting, setDeleting] = useState({});
+    const [liking, setLiking] = useState({});
 
     if (!comments || comments.length === 0) return null;
 
@@ -53,7 +55,7 @@ export default function PhotoComments({
             return next;
         });
     };
-//save comment
+    //save comment
     const saveComment = async (commentId) => {
         const text = (drafts[commentId] || "").trim();
         if (!text) return;
@@ -67,7 +69,7 @@ export default function PhotoComments({
             setSaving((prev) => ({ ...prev, [commentId]: false }));
         }
     };
-//delete comment
+    //delete comment
     const deleteComment = async (commentId) => {
         if (!window.confirm("Delete this comment?")) return;
         setDeleting((prev) => ({ ...prev, [commentId]: true }));
@@ -105,6 +107,39 @@ export default function PhotoComments({
                                         <Typography variant="caption" display="block">
                                             {formatDate(comment.date_time)}
                                         </Typography>
+                                        <Box sx={{ mt: 0.5, display: "flex", alignItems: "center", gap: 1 }}>
+                                            <Button
+                                                size="small"
+                                                variant="text"
+                                                onClick={async () => {
+                                                    if (!currentUser?._id) return;
+                                                    setLiking((p) => ({ ...p, [comment._id]: true }));
+                                                    try {
+                                                        await onToggleCommentLike?.(photoId, comment._id);
+                                                    } catch (err) {
+                                                        alert(err?.message || "Failed to like comment");
+                                                    } finally {
+                                                        setLiking((p) => ({ ...p, [comment._id]: false }));
+                                                    }
+                                                }}
+                                                disabled={!currentUser?._id || !!liking[comment._id]}
+                                                sx={{
+                                                    textTransform: "none",
+                                                    minWidth: 0,
+                                                    px: 1,
+                                                    color: comment?.liked_by_me ? "primary.main" : "text.secondary",
+                                                }}
+                                            >
+                                                <span style={{ fontSize: 16, lineHeight: 1, marginRight: 6 }}>
+                                                    {comment?.liked_by_me ? "👍" : "👍🏻"}
+                                                </span>
+                                                {comment?.liked_by_me ? "Liked" : "Like"}
+                                            </Button>
+
+                                            <Typography variant="body2">
+                                                {Number(comment?.likes_count ?? (comment?.likes?.length ?? 0))}
+                                            </Typography>
+                                        </Box>
 
                                         {canModify && !editable && (
                                             <Box

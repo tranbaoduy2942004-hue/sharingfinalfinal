@@ -9,6 +9,7 @@ import {
     CardMedia,
     Box,
     Divider,
+    TextField,
 } from "@mui/material";
 import { api, imageUrl } from "../../config/api";
 import { formatDate } from "../../utils/format";
@@ -19,11 +20,13 @@ export default function UserComments() {
     const [userComments, setUserComments] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+    const [query, setQuery] = useState("");
 
     const fetchPhotosForUsers = useCallback(async (users) => {
         const results = await Promise.allSettled(
             (users || []).map((u) => api.get(`/photosOfUser/${u._id}`))
         );
+
         return results.flatMap((res) =>
             res.status === "fulfilled" && Array.isArray(res.value) ? res.value : []
         );
@@ -34,7 +37,9 @@ export default function UserComments() {
             (photos || [])
                 .flatMap((photo) =>
                     (photo.comments || [])
-                        .filter((c) => String(c.user?._id || c.user_id) === String(userId))
+                        .filter(
+                            (c) => String(c.user?._id || c.user_id) === String(userId)
+                        )
                         .map((c) => ({ ...c, photo }))
                 )
                 .sort((a, b) => new Date(b.date_time) - new Date(a.date_time)),
@@ -53,6 +58,7 @@ export default function UserComments() {
                     api.get(`/user/${userId}`),
                     api.get(`/user/list`),
                 ]);
+
                 if (!alive) return;
                 setUser(userData);
 
@@ -75,6 +81,14 @@ export default function UserComments() {
         };
     }, [userId, collectUserComments, fetchPhotosForUsers]);
 
+    const normalizedQuery = query.trim().toLowerCase();
+
+    const filteredComments = normalizedQuery
+        ? userComments.filter((c) =>
+            String(c?.comment ?? "").toLowerCase().includes(normalizedQuery)
+        )
+        : userComments;
+
     if (loading) return <div>Đang tải...</div>;
     if (error) return <div>{error}</div>;
     if (!user) return <div>Không tìm thấy người dùng.</div>;
@@ -85,15 +99,38 @@ export default function UserComments() {
                 Bình luận của {user.first_name} {user.last_name}
             </Typography>
 
-            {userComments.length === 0 ? (
+            {/* Search bar */}
+            <Box sx={{ mt: 1, mb: 2 }}>
+                <TextField
+                    fullWidth
+                    size="small"
+                    label="Tìm kiếm bình luận"
+                    placeholder="Nhập từ khóa..."
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                />
+                <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    display="block"
+                    sx={{ mt: 0.5 }}
+                >
+                    Đang hiển thị {filteredComments.length}/{userComments.length} bình luận
+                </Typography>
+            </Box>
+
+            {filteredComments.length === 0 ? (
                 <Typography variant="body1" color="text.secondary">
                     Người dùng này chưa có bình luận nào.
                 </Typography>
             ) : (
                 <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                    {userComments.map((comment) => (
+                    {filteredComments.map((comment) => (
                         <Card key={comment._id} sx={{ display: "flex" }}>
-                            <Link to={`/photos/${comment.photo.user_id}`} style={{ display: "block" }}>
+                            <Link
+                                to={`/photos/${comment.photo.user_id}`}
+                                style={{ display: "block" }}
+                            >
                                 <CardMedia
                                     component="img"
                                     image={imageUrl(comment.photo.file_name)}
@@ -103,7 +140,10 @@ export default function UserComments() {
                             </Link>
 
                             <CardContent sx={{ flexGrow: 1 }}>
-                                <Link to={`/photos/${comment.photo.user_id}`} style={{ textDecoration: "none" }}>
+                                <Link
+                                    to={`/photos/${comment.photo.user_id}`}
+                                    style={{ textDecoration: "none" }}
+                                >
                                     <Typography variant="body1" sx={{ color: "text.primary" }}>
                                         {comment.comment}
                                     </Typography>
@@ -111,10 +151,18 @@ export default function UserComments() {
 
                                 <Divider sx={{ my: 1 }} />
 
-                                <Typography variant="caption" color="text.secondary" display="block">
+                                <Typography
+                                    variant="caption"
+                                    color="text.secondary"
+                                    display="block"
+                                >
                                     Bình luận vào: {formatDate(comment.date_time)}
                                 </Typography>
-                                <Typography variant="caption" color="text.secondary" display="block">
+                                <Typography
+                                    variant="caption"
+                                    color="text.secondary"
+                                    display="block"
+                                >
                                     Ảnh chụp vào: {formatDate(comment.photo.date_time)}
                                 </Typography>
                             </CardContent>

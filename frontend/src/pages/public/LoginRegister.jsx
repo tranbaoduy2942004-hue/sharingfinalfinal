@@ -248,7 +248,7 @@ export default function LoginRegister() {
                             {regLoading ? "Đang đăng ký..." : "Đăng ký"}
                         </Button>
                     </Box>
-                )}
+                 )} 
             </Box>
         </Paper>
     );

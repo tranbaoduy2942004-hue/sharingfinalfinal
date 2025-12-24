@@ -120,3 +120,66 @@ export async function register(req, res) {
         return res.status(500).json({ error: error.message });
     }
 }
+// POST /user/change-password
+export async function changePassword(req, res) {
+    try {
+        const userId = req.user?._id;
+        const { oldPassword, newPassword } = req.body || {};
+
+        if (!userId) {
+            return res.status(401).json({ error: "Unauthorized" });
+        }
+
+        if (!oldPassword) {
+            return res.status(400).json({ error: "oldPassword is required" });
+        }
+
+        if (!newPassword) {
+            return res.status(400).json({ error: "newPassword is required" });
+        }
+
+        const user = await User.findById(userId).select("+password");
+        if (!user) {
+            return res.status(404).json({ error: "User not found" });
+        }
+
+    
+        if (oldPassword !== user.password) {
+            return res.status(400).json({ error: "Old password is incorrect" });
+        }
+
+    
+        user.password = newPassword;
+        await user.save();
+
+        return res.status(200).json({ message: "Password changed successfully" });
+    } catch (err) {
+        console.error("Error changing password:", err);
+        return res.status(500).json({ error: "Server error" });
+    }
+}
+
+// PUT /user/:id (Edit Frofile)
+export const updateUser = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const requesterId = req.user._id; 
+    if (String(requesterId) !== String(id) && req.user.role !== "admin") {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+
+    const allowed = ["first_name", "last_name", "location", "occupation", "description"];
+    const update = {};
+    for (const k of allowed) {
+      if (k in req.body) update[k] = req.body[k];
+    }
+
+    const updated = await User.findByIdAndUpdate(id, update, { new: true }).lean();
+    if (!updated) return res.status(404).json({ message: "User not found" });
+
+    res.json(updated);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};

@@ -46,7 +46,17 @@ async function parseResponse(res, fallbackMessage = 'API error') {
 
     return data;
 }
+// ===== Auth user update =====
+export function updateAuthUser(patchUser) {
+  const token = getToken();
+  const current = getUser();
+  if (!current) return;
 
+  const nextUser = { ...current, ...patchUser };
+  setAuth({ token, user: nextUser });
+
+  window.dispatchEvent(new Event("authchange"));
+}
 function authHeaders(hasBody = false) {
     const token = getToken();
     return {

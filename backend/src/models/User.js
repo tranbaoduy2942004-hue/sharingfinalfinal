@@ -19,6 +19,8 @@ const userSchema = new mongoose.Schema({
   description: { type: String, default: "" },
   occupation: { type: String, default: "" },
   role: { type: String, enum: ["user", "admin"], default: "user" },
+  friends: [{ type: mongoose.Schema.Types.ObjectId, ref: "User", default: [] }],
+
 }, { timestamps: true })
 
 const User = mongoose.model("User", userSchema);

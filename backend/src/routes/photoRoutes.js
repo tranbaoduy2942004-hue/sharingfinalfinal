@@ -12,6 +12,8 @@ import {
     deletePhoto,
     updateComment,
     deleteComment,
+    toggleLike,
+    toggleCommentLike
 } from '../controllers/photoController.js';
 
 
@@ -44,5 +46,9 @@ router.post('/commentsOfPhoto/:photo_id', addComment);
 router.put('/commentsOfPhoto/:photo_id/:comment_id', updateComment);
 router.delete('/commentsOfPhoto/:photo_id/:comment_id', deleteComment);
 router.delete('/photos/:id', deletePhoto);
+router.post('/photos/:id/like', toggleLike);
+router.post(`/commentsOfPhoto/:photo_id/:comment_id/like`, toggleCommentLike);
+
+
 
 export default router;

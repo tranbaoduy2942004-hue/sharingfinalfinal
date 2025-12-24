@@ -12,19 +12,38 @@ const isOwnerOrAdmin = (resourceUserId, user) =>
     !!user && (user.role === 'admin' || resourceUserId?.toString() === user._id);
 
 //shape photo object
-function shapePhoto(doc) {
+function shapePhoto(doc, currentUserId = null) {
     if (!doc) return null;
     const p = doc.toObject ? doc.toObject() : doc;
+
+    const likesArr = Array.isArray(p.likes) ? p.likes : [];
+    const likedByMe =
+        !!currentUserId &&
+        likesArr.some((id) => id?.toString?.() === currentUserId.toString());
+
     return {
         ...p,
-        comments: (p.comments || []).map((c) => ({
-            _id: c._id,
-            comment: c.comment,
-            date_time: c.date_time,
-            user: c.user || c.user_id,
-        })),
+        comments: (p.comments || []).map((c) => {
+            const cLikes = Array.isArray(c.likes) ? c.likes : [];
+            const cLikedByMe =
+                !!currentUserId &&
+                cLikes.some((id) => id?.toString?.() === currentUserId.toString());
+
+            return {
+                _id: c._id,
+                comment: c.comment,
+                date_time: c.date_time,
+                user: c.user || c.user_id,
+                likes: cLikes,
+                likes_count: cLikes.length,
+                liked_by_me: cLikedByMe,
+            };
+        }),
+        likes_count: likesArr.length,
+        liked_by_me: likedByMe,
     };
 }
+
 
 //fetch photo with populated comments
 async function fetchPhotoWithComments(photoId) {
@@ -38,15 +57,16 @@ export async function getPhotosOfUser(req, res) {
     try {
         const photos = await Photo.find({ user_id: req.params.id })
             .sort({ date_time: -1 })
-            .populate('comments.user_id', COMMENT_FIELDS)
+            .populate("comments.user_id", COMMENT_FIELDS)
             .lean();
 
-        const shaped = photos.map((p) => shapePhoto(p));
+        const userId = req.user?._id || null;
+        const shaped = photos.map((p) => shapePhoto(p, userId));
 
         return res.status(200).json(shaped);
     } catch (err) {
-        console.error('photosOfUser error:', err);
-        return res.status(500).send('Server error');
+        console.error("photosOfUser error:", err);
+        return res.status(500).send("Server error");
     }
 }
 
@@ -75,7 +95,7 @@ export async function addComment(req, res) {
         await photo.save();
 
         const updated = await fetchPhotoWithComments(req.params.photo_id);
-        return res.status(200).json(shapePhoto(updated));
+        return res.status(200).json(shapePhoto(updated, req.user?._id || null));
     } catch (err) {
         console.error('addComment error:', err);
         return res.status(500).send('Server error');
@@ -160,8 +180,8 @@ export async function updateComment(req, res) {
         cmt.comment = comment.trim();
         await photo.save();
 
-        const updated = await fetchPhotoWithComments(photoId);
-        return res.status(200).json(shapePhoto(updated));
+        const updated = await fetchPhotoWithComments(req.params.photo_id);
+        return res.status(200).json(shapePhoto(updated, req.user?._id || null));
     } catch (err) {
         console.error('updateComment error:', err);
         return res.status(500).send('Server error');
@@ -172,27 +192,103 @@ export async function updateComment(req, res) {
 export async function deleteComment(req, res) {
     try {
         const { photo_id: photoId, comment_id: commentId } = req.params;
+
         if (!isValidObjectId(photoId) || !isValidObjectId(commentId)) {
-            return res.status(400).json({ error: 'Invalid id' });
+            return res.status(400).json({ error: "Invalid id" });
         }
 
         const photo = await Photo.findById(photoId);
-        if (!photo) return res.status(404).json({ error: 'Photo not found' });
+        if (!photo) return res.status(404).json({ error: "Photo not found" });
 
         const cmt = photo.comments.id(commentId);
-        if (!cmt) return res.status(404).json({ error: 'Comment not found' });
+        if (!cmt) return res.status(404).json({ error: "Comment not found" });
 
         if (!isOwnerOrAdmin(cmt.user_id, req.user)) {
-            return res.status(403).json({ error: 'Not allowed to delete this comment' });
+            return res.status(403).json({ error: "Not allowed to delete this comment" });
         }
 
-        cmt.remove();
+        // ✅ FIX: stable way
+        photo.comments.pull(commentId);
         await photo.save();
 
         const updated = await fetchPhotoWithComments(photoId);
         return res.status(200).json(shapePhoto(updated));
     } catch (err) {
-        console.error('deleteComment error:', err);
-        return res.status(500).send('Server error');
+        console.error("deleteComment error:", err);
+        return res.status(500).json({ error: err.message || "Server error" });
     }
 }
+
+
+// POST /photos/:id/like  (toggle)
+export async function toggleLike(req, res) {
+    try {
+        const photoId = req.params.id;
+        if (!isValidObjectId(photoId)) {
+            return res.status(400).json({ error: "Invalid photo id" });
+        }
+
+        const userId = req.user?._id;
+        if (!userId) return res.sendStatus(401);
+
+        const photo = await Photo.findById(photoId);
+        if (!photo) return res.status(404).json({ error: "Photo not found" });
+
+
+        if (!Array.isArray(photo.likes)) photo.likes = [];
+
+        const idx = photo.likes.findIndex((x) => x.toString() === userId.toString());
+
+        if (idx >= 0) {
+
+            photo.likes.splice(idx, 1);
+        } else {
+
+            photo.likes.push(userId);
+        }
+
+        await photo.save();
+        const updated = await fetchPhotoWithComments(photoId);
+        return res.status(200).json(shapePhoto(updated, userId));
+    } catch (err) {
+        console.error("toggleLike error:", err);
+        return res.status(500).send("Server error");
+    }
+}
+
+
+// POST /commentsOfPhoto/:photo_id/:comment_id/like  (toggle)
+export async function toggleCommentLike(req, res) {
+    try {
+        const { photo_id: photoId, comment_id: commentId } = req.params;
+
+        if (!isValidObjectId(photoId) || !isValidObjectId(commentId)) {
+            return res.status(400).json({ error: "Invalid id" });
+        }
+
+        const userId = req.user?._id;
+        if (!userId) return res.sendStatus(401);
+
+        const photo = await Photo.findById(photoId);
+        if (!photo) return res.status(404).json({ error: "Photo not found" });
+
+        const cmt = photo.comments.id(commentId);
+        if (!cmt) return res.status(404).json({ error: "Comment not found" });
+
+        if (!Array.isArray(cmt.likes)) cmt.likes = [];
+
+        const idx = cmt.likes.findIndex((x) => x.toString() === userId.toString());
+        if (idx >= 0) cmt.likes.splice(idx, 1);
+        else cmt.likes.push(userId);
+
+        await photo.save();
+
+        const updated = await fetchPhotoWithComments(photoId);
+        return res.status(200).json(shapePhoto(updated, userId));
+    } catch (err) {
+        console.error("toggleCommentLike error:", err);
+        return res.status(500).send("Server error");
+    }
+}
+
+

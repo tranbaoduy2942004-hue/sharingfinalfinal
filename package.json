@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "@mui/icons-material": "^7.3.6",
     "jsonwebtoken": "^9.0.3",
     "multer": "^2.0.2"
   }
